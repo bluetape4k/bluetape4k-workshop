@@ -1,8 +1,11 @@
 package io.bluetape4k.workshop.aws.ktordynamodb
 
 import aws.sdk.kotlin.services.dynamodb.DynamoDbClient
+import aws.sdk.kotlin.services.dynamodb.describeTable
 import aws.sdk.kotlin.services.dynamodb.model.AttributeValue
 import aws.sdk.kotlin.services.dynamodb.model.ConditionalCheckFailedException
+import aws.sdk.kotlin.services.dynamodb.model.DescribeTableRequest
+import aws.sdk.kotlin.services.dynamodb.model.DescribeTableResponse
 import aws.sdk.kotlin.services.dynamodb.model.DeleteItemRequest
 import aws.sdk.kotlin.services.dynamodb.model.DeleteItemResponse
 import aws.sdk.kotlin.services.dynamodb.model.GetItemRequest
@@ -11,6 +14,8 @@ import aws.sdk.kotlin.services.dynamodb.model.PutItemRequest
 import aws.sdk.kotlin.services.dynamodb.model.PutItemResponse
 import aws.sdk.kotlin.services.dynamodb.model.ScanRequest
 import aws.sdk.kotlin.services.dynamodb.model.ScanResponse
+import aws.sdk.kotlin.services.dynamodb.model.TableDescription
+import aws.sdk.kotlin.services.dynamodb.model.TableStatus
 import aws.sdk.kotlin.services.dynamodb.model.UpdateItemRequest
 import aws.sdk.kotlin.services.dynamodb.model.UpdateItemResponse
 import io.bluetape4k.assertions.assertFailsWith
@@ -125,7 +130,13 @@ class OrderSessionDynamoRepositoryTest {
 
         updated.status shouldBeEqualTo OrderSessionStatus.APPROVED
         updated.version shouldBeEqualTo 2L
+        request.captured.key?.getValue("id")?.asS() shouldBeEqualTo "order-1001"
+        request.captured.updateExpression shouldBeEqualTo
+            "SET #status = :status, #notes = :notes, #version = #version + :one"
         request.captured.conditionExpression shouldBeEqualTo "attribute_exists(#id) AND #version = :expectedVersion"
+        request.captured.expressionAttributeNames?.getValue("#status") shouldBeEqualTo "status"
+        request.captured.expressionAttributeValues?.getValue(":status")?.asS() shouldBeEqualTo "APPROVED"
+        request.captured.expressionAttributeValues?.getValue(":expectedVersion")?.asN() shouldBeEqualTo "1"
         request.captured.returnValues?.value shouldBeEqualTo "ALL_NEW"
         coVerify(exactly = 1) { client.updateItem(any<UpdateItemRequest>()) }
         confirmVerified(client)
@@ -163,7 +174,36 @@ class OrderSessionDynamoRepositoryTest {
 
         request.captured.conditionExpression shouldBeEqualTo "attribute_exists(#id)"
         request.captured.key?.getValue("id")?.asS() shouldBeEqualTo "order-1001"
+        request.captured.expressionAttributeNames?.getValue("#id") shouldBeEqualTo "id"
         coVerify(exactly = 1) { client.deleteItem(any<DeleteItemRequest>()) }
+        confirmVerified(client)
+    }
+
+    @Test
+    fun `isTableReady uses one DescribeTable command`() = runSuspendIO {
+        val request = slot<DescribeTableRequest>()
+        coEvery { client.describeTable(capture(request)) } returns DescribeTableResponse {
+            table = TableDescription { tableStatus = TableStatus.Active }
+        }
+
+        repository.isTableReady() shouldBeEqualTo true
+
+        request.captured.tableName shouldBeEqualTo "order-sessions"
+        coVerify(exactly = 1) { client.describeTable(any<DescribeTableRequest>()) }
+        confirmVerified(client)
+    }
+
+    @Test
+    fun `isTableReady rejects blank table name before calling DynamoDB`() = runSuspendIO {
+        val blankTableRepository = OrderSessionDynamoRepository(
+            dynamoDbClient = client,
+            tableName = " ",
+        )
+
+        assertFailsWith<IllegalArgumentException> {
+            blankTableRepository.isTableReady()
+        }
+
         confirmVerified(client)
     }
 
