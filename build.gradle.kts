@@ -32,7 +32,7 @@ plugins {
     alias(libs.plugins.exposed) apply false
 
     // for JMolecules
-    id("net.bytebuddy.byte-buddy-gradle-plugin") version "1.18.14" apply false
+    id("net.bytebuddy.byte-buddy-gradle-plugin") version "1.18.17" apply false
 }
 
 val rootLibs = libs

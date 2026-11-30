@@ -1,14 +1,14 @@
 package io.bluetape4k.workshop.aws.ktordynamodb
 
 import aws.sdk.kotlin.services.dynamodb.DynamoDbClient
-import aws.sdk.kotlin.services.dynamodb.describeTable
+import aws.sdk.kotlin.services.dynamodbstreams.DynamoDbStreamsClient
+import io.bluetape4k.aws.kotlin.dynamodb.model.describeTableRequestOf
 import io.bluetape4k.aws.kotlin.dynamodbstreams.DynamoDbStreamsRecordFlowOptions
 import io.bluetape4k.aws.kotlin.dynamodbstreams.DynamoDbStreamsShardRecord
 import io.bluetape4k.aws.kotlin.dynamodbstreams.DynamoDbStreamsStartingPosition
 import io.bluetape4k.aws.kotlin.dynamodbstreams.DynamoDbStreamsCheckpointStore
 import io.bluetape4k.aws.kotlin.dynamodbstreams.InMemoryDynamoDbStreamsCheckpointStore
 import io.bluetape4k.aws.kotlin.dynamodbstreams.shardRecordFlow
-import aws.sdk.kotlin.services.dynamodbstreams.DynamoDbStreamsClient
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collect
@@ -95,7 +95,9 @@ internal class DynamoDbStreamsOrderSessionService(
     }
 
     private suspend fun resolveStreamArn(): String =
-        dynamoDbClient.describeTable { tableName = this@DynamoDbStreamsOrderSessionService.tableName }
+        dynamoDbClient.describeTable(
+            describeTableRequestOf(this@DynamoDbStreamsOrderSessionService.tableName)
+        )
             .table
             ?.latestStreamArn
             ?.takeIf { it.isNotBlank() }

@@ -1,8 +1,6 @@
 package io.bluetape4k.workshop.aws.ktordynamodb
 
 import aws.sdk.kotlin.services.dynamodb.DynamoDbClient
-import aws.sdk.kotlin.services.dynamodb.deleteItem
-import aws.sdk.kotlin.services.dynamodb.describeTable
 import aws.sdk.kotlin.services.dynamodb.getItem
 import aws.sdk.kotlin.services.dynamodb.model.AttributeValue
 import aws.sdk.kotlin.services.dynamodb.model.ConditionalCheckFailedException
@@ -10,9 +8,11 @@ import aws.sdk.kotlin.services.dynamodb.model.ReturnValue
 import aws.sdk.kotlin.services.dynamodb.model.TableStatus
 import aws.sdk.kotlin.services.dynamodb.putItem
 import aws.sdk.kotlin.services.dynamodb.scan
-import aws.sdk.kotlin.services.dynamodb.updateItem
 import aws.smithy.kotlin.runtime.ServiceException
 import io.bluetape4k.aws.ktor.dynamodb.DynamoDbKtorRuntime
+import io.bluetape4k.aws.kotlin.dynamodb.model.deleteItemRequestOf
+import io.bluetape4k.aws.kotlin.dynamodb.model.describeTableRequestOf
+import io.bluetape4k.aws.kotlin.dynamodb.model.updateItemRequestOf
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Base64
 import kotlin.time.Duration.Companion.seconds
@@ -93,25 +93,27 @@ internal class OrderSessionDynamoRepository private constructor(
         notes: String,
     ): OrderSession {
         try {
-            val response = client.updateItem {
-                tableName = this@OrderSessionDynamoRepository.tableName
-                key = keyOf(id)
-                updateExpression = "SET #status = :status, #notes = :notes, #version = #version + :one"
-                conditionExpression = "attribute_exists(#id) AND #version = :expectedVersion"
-                expressionAttributeNames = mapOf(
-                    "#id" to ID_ATTRIBUTE,
-                    "#status" to STATUS_ATTRIBUTE,
-                    "#notes" to NOTES_ATTRIBUTE,
-                    "#version" to VERSION_ATTRIBUTE,
+            val response = client.updateItem(
+                updateItemRequestOf(
+                    tableName = this@OrderSessionDynamoRepository.tableName,
+                    key = keyOf(id),
+                    updateExpression = "SET #status = :status, #notes = :notes, #version = #version + :one",
+                    expressionAttributeValues = mapOf(
+                        ":status" to AttributeValue.S(status.name),
+                        ":notes" to AttributeValue.S(notes),
+                        ":expectedVersion" to AttributeValue.N(expectedVersion.toString()),
+                        ":one" to AttributeValue.N("1"),
+                    ),
+                    expressionAttributeNames = mapOf(
+                        "#id" to ID_ATTRIBUTE,
+                        "#status" to STATUS_ATTRIBUTE,
+                        "#notes" to NOTES_ATTRIBUTE,
+                        "#version" to VERSION_ATTRIBUTE,
+                    ),
+                    conditionExpression = "attribute_exists(#id) AND #version = :expectedVersion",
+                    returnValues = ReturnValue.AllNew,
                 )
-                expressionAttributeValues = mapOf(
-                    ":status" to AttributeValue.S(status.name),
-                    ":notes" to AttributeValue.S(notes),
-                    ":expectedVersion" to AttributeValue.N(expectedVersion.toString()),
-                    ":one" to AttributeValue.N("1"),
-                )
-                returnValues = ReturnValue.AllNew
-            }
+            )
 
             return response.attributes?.toOrderSession()
                 ?: throw DynamoDbUnavailableException("DynamoDB did not return updated attributes.")
@@ -126,12 +128,15 @@ internal class OrderSessionDynamoRepository private constructor(
 
     override suspend fun delete(id: String) {
         try {
-            client.deleteItem {
-                tableName = this@OrderSessionDynamoRepository.tableName
-                key = keyOf(id)
-                conditionExpression = "attribute_exists(#id)"
-                expressionAttributeNames = mapOf("#id" to ID_ATTRIBUTE)
-            }
+            client.deleteItem(
+                deleteItemRequestOf(
+                    tableName = this@OrderSessionDynamoRepository.tableName,
+                    key = keyOf(id),
+                ) {
+                    conditionExpression = "attribute_exists(#id)"
+                    expressionAttributeNames = mapOf("#id" to ID_ATTRIBUTE)
+                }
+            )
         } catch (e: ConditionalCheckFailedException) {
             throw OrderSessionNotFoundException(id)
         }
@@ -140,9 +145,9 @@ internal class OrderSessionDynamoRepository private constructor(
     override suspend fun isTableReady(): Boolean =
         try {
             withTimeoutOrNull(READINESS_TIMEOUT) {
-                client.describeTable {
-                    tableName = this@OrderSessionDynamoRepository.tableName
-                }.table?.tableStatus == TableStatus.Active
+                client.describeTable(
+                    describeTableRequestOf(this@OrderSessionDynamoRepository.tableName)
+                ).table?.tableStatus == TableStatus.Active
             } ?: false
         } catch (e: ServiceException) {
             false
