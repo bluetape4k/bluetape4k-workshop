@@ -128,7 +128,7 @@ problem = "0.29.1"  # https://mvnrepository.com/artifact/org.zalando/problem-spr
 gatling = "3.15.1"  # https://mvnrepository.com/artifact/io.gatling/gatling-app
 
 # Plugin versions
-detekt = "2.0.0-alpha.6"  # https://mvnrepository.com/artifact/dev.detekt/detekt-gradle-plugin
+detekt = "2.0.0-alpha.7"  # https://mvnrepository.com/artifact/dev.detekt/detekt-gradle-plugin
 kover = "0.9.8"  # https://plugins.gradle.org/plugin/org.jetbrains.kotlinx.kover
 dependency-management = "1.1.7"  # https://mvnrepository.com/artifact/io.spring.gradle/dependency-management-plugin
 dokka = "2.2.0"  # https://mvnrepository.com/artifact/org.jetbrains.dokka/dokka-gradle-plugin
