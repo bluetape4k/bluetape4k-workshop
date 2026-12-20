@@ -258,7 +258,7 @@ jobs:
     if: needs.changes.outputs.gradle == 'true'
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: gradle/actions/wrapper-validation@v6.4.1
+      - uses: gradle/actions/wrapper-validation@v6.5.0
 
   smoke-examples:
     name: Smoke Examples (H2/default)
@@ -279,7 +279,7 @@ jobs:
           java-version: ${{ env.JAVA_VERSION }}
           distribution: ${{ env.JAVA_DISTRIBUTION }}
 
-      - uses: gradle/actions/setup-gradle@v6.4.1
+      - uses: gradle/actions/setup-gradle@v6.5.0
         with:
           gradle-version: wrapper
           cache-read-only: ${{ github.event_name == 'pull_request' }}
@@ -535,7 +535,7 @@ jobs:
           java-version: ${{ env.JAVA_VERSION }}
           distribution: ${{ env.JAVA_DISTRIBUTION }}
 
-      - uses: gradle/actions/setup-gradle@v6.4.1
+      - uses: gradle/actions/setup-gradle@v6.5.0
         with:
           gradle-version: wrapper
           cache-read-only: ${{ github.event_name == 'pull_request' }}
@@ -887,7 +887,7 @@ jobs:
         with:
           java-version: '25'
           distribution: ${{ env.JAVA_DISTRIBUTION }}
-      - uses: gradle/actions/setup-gradle@v6.4.1
+      - uses: gradle/actions/setup-gradle@v6.5.0
         with:
           gradle-version: wrapper
           cache-read-only: true
